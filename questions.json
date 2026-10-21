@@ -1,0 +1,22 @@
+[
+  {"id": 1, "difficulty": "easy", "question": "How many tracks are there?",
+   "sql": "SELECT COUNT(*) FROM tracks"},
+  {"id": 2, "difficulty": "easy", "question": "List the first and last names of customers from Canada.",
+   "sql": "SELECT FirstName, LastName FROM customers WHERE Country = 'Canada'"},
+  {"id": 3, "difficulty": "easy", "question": "What is the highest invoice total?",
+   "sql": "SELECT MAX(Total) FROM invoices"},
+  {"id": 4, "difficulty": "medium", "question": "How many customers are there in each country?",
+   "sql": "SELECT Country, COUNT(*) FROM customers GROUP BY Country"},
+  {"id": 5, "difficulty": "medium", "question": "What is the average invoice total for each billing country, rounded to 2 decimals?",
+   "sql": "SELECT BillingCountry, ROUND(AVG(Total), 2) FROM invoices GROUP BY BillingCountry"},
+  {"id": 6, "difficulty": "medium", "question": "Which country has the most customers, and how many?",
+   "sql": "SELECT Country, COUNT(*) AS n FROM customers GROUP BY Country ORDER BY n DESC LIMIT 1"},
+  {"id": 7, "difficulty": "medium", "question": "Who are the 3 customers who spent the most in total?",
+   "sql": "SELECT c.FirstName, c.LastName, SUM(i.Total) AS spent FROM customers c JOIN invoices i ON c.CustomerId = i.CustomerId GROUP BY c.CustomerId ORDER BY spent DESC LIMIT 3"},
+  {"id": 8, "difficulty": "hard", "question": "Which artist has the most albums, and how many?",
+   "sql": "SELECT ar.Name, COUNT(*) AS n FROM albums al JOIN artists ar ON al.ArtistId = ar.ArtistId GROUP BY ar.ArtistId ORDER BY n DESC LIMIT 1"},
+  {"id": 9, "difficulty": "hard", "question": "How many tracks does the album 'Let There Be Rock' have?",
+   "sql": "SELECT COUNT(*) FROM tracks t JOIN albums al ON t.AlbumId = al.AlbumId WHERE al.Title = 'Let There Be Rock'"},
+  {"id": 10, "difficulty": "hard", "question": "How many tracks does the artist AC/DC have in total?",
+   "sql": "SELECT COUNT(*) FROM tracks t JOIN albums al ON t.AlbumId = al.AlbumId JOIN artists ar ON al.ArtistId = ar.ArtistId WHERE ar.Name = 'AC/DC'"}
+]
