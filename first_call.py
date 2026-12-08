@@ -1,0 +1,3 @@
+from ai_client import ask_ai
+
+print(ask_ai("write sql query to count the customers given schema:  gAddress, BillingCity, BillingState, BillingCountry, BillingPostalCode, Total) invoice_items(InvoiceLineId, InvoiceId, TrackId, UnitPrice, Quantity) media_types(MediaTypeId, Name) playlists(PlaylistId, Name) playlist_track(PlaylistId, TrackId) tracks(TrackId, Name, AlbumId, MediaTypeId, GenreId, Composer, Milliseconds, Bytes, UnitPrice)"))
