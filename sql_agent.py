@@ -1,5 +1,5 @@
 from ai_client import ask_ai
-from db_tools import get_schema, run_sql, clean_sql, is_error
+from db_tools import get_schema, run_sql, clean_sql, is_error, MAX_ROWS
 from prompts import build_explain_prompt, MAX_ROWS_FOR_EXPLANATION
 
 FORMAT_RULE = (
@@ -57,7 +57,7 @@ def answer(question, max_attempts=3):
     elif result == []:
         text = "The query ran, but no matching rows were found."
     elif len(result) > MAX_ROWS_FOR_EXPLANATION:
-        text = f"The query returned {len(result)} rows. See the table for the full result."
+        text = f"The query returned {len(result)}{'+' if len(result) >= MAX_ROWS else ''} rows. See the table for the full result."
     else:
         text = explain(question, sql, result)
     return {
