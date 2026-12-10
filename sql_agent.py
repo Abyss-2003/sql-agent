@@ -42,7 +42,7 @@ def ask(question, use_schema=True, max_attempts=1):
         result = run_sql(sql)
         if not is_error(result):
             break
-        prompt = build_retry_prompt(build_prompt(question, use_schema), sql, result)
+        prompt = build_retry_prompt(build_prompt(question, True), sql, result)
     return sql, result, attempt
 
 
