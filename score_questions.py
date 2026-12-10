@@ -4,7 +4,7 @@ import time
 from sql_agent import ask
 from db_tools import run_sql
 
-USE_SCHEMA = False
+USE_SCHEMA = True
 MAX_ATTEMPTS = 3
 
 

@@ -1,5 +1,6 @@
 from ai_client import ask_ai
 from db_tools import get_schema, run_sql, clean_sql, is_error
+from prompts import build_explain_prompt, MAX_ROWS_FOR_EXPLANATION
 
 FORMAT_RULE = (
     "Output only the raw SQL query. Do not use markdown, code fences or "
@@ -45,9 +46,31 @@ def ask(question, use_schema=True, max_attempts=1):
         prompt = build_retry_prompt(build_prompt(question, True), sql, result)
     return sql, result, attempt
 
+def explain(question, sql, rows):
+    return ask_ai(build_explain_prompt(question, sql, rows))
+
+
+def answer(question, max_attempts=3):
+    sql, result, attempts = ask(question, max_attempts=max_attempts)
+    if is_error(result):
+        text = "Sorry, I could not run a working query for that question."
+    elif result == []:
+        text = "The query ran, but no matching rows were found."
+    elif len(result) > MAX_ROWS_FOR_EXPLANATION:
+        text = f"The query returned {len(result)} rows. See the table for the full result."
+    else:
+        text = explain(question, sql, result)
+    return {
+        "question": question,
+        "sql": sql,
+        "rows": result,
+        "attempts": attempts,
+        "answer": text,
+    }
 
 if __name__ == "__main__":
-    sql, result, attempts = ask("How many customers are there in each country?", max_attempts=3)
-    print("SQL:", sql)
-    print("Result:", result)
-    print("Attempts:", attempts)
+    out = answer("List all aetists name")
+    print("SQL:", out["sql"])
+    print("Rows:", out["rows"])
+    print("Attempts:", out["attempts"])
+    print("Answer:", out["answer"])
