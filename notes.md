@@ -54,17 +54,21 @@ Setup: same 20 questions, same model (gemini-3.5-flash-lite). The schema is remo
 |---|---|---|---|---|---|---|---|
 | C | yes | 1 | 20/20 = 100% | 3/3 | 9/9 | 8/8 | not recorded |
 | A | no | 1 | 13/20 = 65% | 3/3 | 7/9 | 3/8 | 20 |
-| B | no | 3 | TODO | TODO | TODO | TODO | TODO |
+| B | no | 3 | 18/20 = 90% | 3/3 | 8/9 | 7/8 | 30 |
 
-- Prediction for Run B (write before running): TODO
+- Prediction for Run B: not recorded before running. Next time, write it down first.
 - Run A failures: 7 questions failed (2 medium, 5 hard). The two I looked at (Q19, Q20) were "no such table" errors. The AI guessed names like Customer, Invoice, InvoiceLine, Track, Genre and playlist, but the real tables are plural lowercase (customers, invoices, invoice_items, tracks, genres, playlists). It also guessed a column name, playlist_id.
 - Run A pattern: failures grow with difficulty because harder questions need more tables, so there are more names to guess.
-- Run B result: TODO
+- Run B result: the retry loop rescued 5 of the 7 failed questions (65% to 90%, +25 points) for 10 extra AI calls (30 instead of 20, +50%). Almost all the gain was on hard questions (3/8 to 7/8).
+- Run B still failed 2 questions: one medium and one hard. Q20 (Jazz customers, expected 32) is one of them. Causes: not yet analysed.
+- Surprise: I expected retries to help only a little, because the error "no such table: Customer" does not name the right table. In practice, the error was often enough for the model to find the right name.
+- Caveats: each run was done once, on 20 questions. Repeat runs are needed to see how much the score varies. The schema still gave a higher score (100%) than the retry loop (90%), so the schema matters more than the loop.
+- Repeat runs: A run 2 not done, B run 2 not done.
 
 ## Failure types seen
 - Strict scorer mismatch: the AI is right but returns different columns than the gold SQL (Q7, fixed by rewording).
-- Wrong table or column name (SQL error): the main failure type when the schema is missing.
-- Wrong answer without an error: none seen yet.
+- Wrong table or column name (SQL error): the main failure type when the schema is missing. The retry loop fixed most of these.
+- Wrong answer without an error: none identified yet. Check the 2 remaining Run B failures.
 
 ## Environment problems and fixes
 - Gemini 503 (model overloaded): wait, or retry. ai_client.py retries automatically.
@@ -75,7 +79,8 @@ Setup: same 20 questions, same model (gemini-3.5-flash-lite). The schema is remo
 - pytest collection error: I ran the tests before adding is_error to db_tools.py, so the import failed.
 
 ## Next steps
-- Finish Experiment 3: run B, then repeat A and B once more
+- Look at the 2 remaining Run B failures and classify each one
+- Repeat Run A and Run B once or twice, and record every score
 - Safety guard: SELECT only, row limit (read-only mode is already in run_sql)
 - Add about 10 trap questions (vague wording, negation, value-format traps, unanswerable questions)
 - Evaluation script that saves results to a file as it goes
