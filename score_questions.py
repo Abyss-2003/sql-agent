@@ -5,7 +5,7 @@ from sql_agent import ask
 from db_tools import run_sql
 
 USE_SCHEMA = False
-MAX_ATTEMPTS = 1
+MAX_ATTEMPTS = 3
 
 
 def normalize(rows):
