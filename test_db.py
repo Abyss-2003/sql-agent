@@ -1,5 +1,5 @@
 import json
-from db_tools import run_sql, get_schema
+from db_tools import run_sql, get_schema, clean_sql
 
 def test_bad_sql_returns_error():
     result = run_sql("SELEC 1")
@@ -14,4 +14,11 @@ def test_all_gold_queries_run():
 
 def test_schema_has_11_tables():
     schema = get_schema()
-    assert len(schema.splitlines()) == 12
+    assert len(schema.splitlines()) == 11
+
+def test_clean_sql_removes_fences():
+    assert clean_sql("```sql\nSELECT 1\n```") == "SELECT 1"
+
+
+def test_clean_sql_keeps_plain_sql():
+    assert clean_sql("SELECT 1") == "SELECT 1"

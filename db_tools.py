@@ -28,3 +28,13 @@ def get_schema(db_path="chinook.db"):
         return "\n".join(lines)
     finally:
         conn.close()
+
+def clean_sql(text):
+    text = text.strip()
+    if text.startswith("```"):
+        lines = text.splitlines()
+        lines = lines[1:]
+        if lines and lines[-1].strip().startswith("```"):
+            lines = lines[:-1]
+        text = "\n".join(lines)
+    return text.strip()
