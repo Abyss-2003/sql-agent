@@ -1,5 +1,5 @@
 import json
-from db_tools import run_sql, get_schema, clean_sql
+from db_tools import run_sql, get_schema, clean_sql, is_error
 
 def test_bad_sql_returns_error():
     result = run_sql("SELEC 1")
@@ -22,3 +22,12 @@ def test_clean_sql_removes_fences():
 
 def test_clean_sql_keeps_plain_sql():
     assert clean_sql("SELECT 1") == "SELECT 1"
+
+def test_is_error():
+    assert is_error("ERROR: no such table") is True
+    assert is_error([("a", 1)]) is False
+    assert is_error([]) is False
+
+def test_run_sql_is_read_only():
+    result = run_sql("DELETE FROM customers")
+    assert is_error(result)

@@ -1,6 +1,6 @@
 import sqlite3
 def run_sql(query):
-    conn = sqlite3.connect("chinook.db")
+    conn = sqlite3.connect("file:chinook.db?mode=ro", uri=True)
     try:
         cursor = conn.cursor()
         cursor.execute(query)
@@ -38,3 +38,6 @@ def clean_sql(text):
             lines = lines[:-1]
         text = "\n".join(lines)
     return text.strip()
+
+def is_error(result):
+    return isinstance(result, str) and result.startswith("ERROR")
