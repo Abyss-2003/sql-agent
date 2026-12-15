@@ -51,6 +51,7 @@ def test_is_safe_blocks_bad_sql():
         "WITH t AS (SELECT 1) DELETE FROM customers",
         "PRAGMA table_info(customers)",
         "SELECT 1 -- hidden",
+        ";",
     ]
     for sql in bad:
         assert is_safe(sql)[0] is False, sql

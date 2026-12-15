@@ -65,6 +65,8 @@ def is_safe(sql):
         return False, "comments are not allowed"
 
     body = no_strings.rstrip(";").strip()
+    if not body:
+        return False, "empty query"
     if ";" in body:
         return False, "only one statement is allowed"
 
@@ -77,3 +79,25 @@ def is_safe(sql):
             return False, f"'{word}' is not allowed"
 
     return True, ""
+
+def get_values(table, column, limit=30):
+    tables = [line.split("(")[0] for line in get_schema().splitlines()]
+    if table not in tables:
+        return []
+    conn = sqlite3.connect("file:chinook.db?mode=ro", uri=True)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(f"PRAGMA table_info({table})")
+        columns = [col[1] for col in cursor.fetchall()]
+        if column not in columns:
+            return []
+        cursor.execute(
+            f"SELECT DISTINCT {column} FROM {table} "
+            f"WHERE {column} IS NOT NULL ORDER BY {column} LIMIT {limit + 1}"
+        )
+        values = [row[0] for row in cursor.fetchall()]
+        if len(values) > limit:
+            return []
+        return values
+    finally:
+        conn.close()
