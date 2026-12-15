@@ -45,7 +45,8 @@ Requires Python 3 and a free Gemini API key.
 
     python -m venv .venv
     .venv\Scripts\activate
-    pip install google-genai python-dotenv pytest
+    pip install -r requirements.txt
+    pip install pytest
 
 Create a file named `.env` in the project folder:
 
@@ -57,6 +58,7 @@ Create a file named `.env` in the project folder:
     python score_questions.py    # scores the 29 test questions
     python attack_test.py        # sends 5 harmful requests, checks the data
     pytest                       # 10 unit tests
+    streamlit run app.py         # opens the web page
 
 ## Project files
 
