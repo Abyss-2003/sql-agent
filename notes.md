@@ -12,16 +12,16 @@ Ask a question about a database in English. An AI writes SQLite SQL, a guard che
 - Version control: Git and GitHub, work on branch week2-ai-sql
 
 ## Files
-- db_tools.py: run_sql() (guard check, read-only connection, 500-row cap), get_schema(), clean_sql(), is_error(), is_safe()
+- db_tools.py: run_sql() (guard check, read-only connection, 500-row cap), get_schema(), clean_sql(), is_error(), is_safe(), get_values(), get_value_hints()
 - ai_client.py: ask_ai() with automatic retries for temporary errors (429, 500, 503) and dropped connections
-- sql_agent.py: build_prompt() (includes the format rule and the refusal rule), build_retry_prompt(), ask() with the retry loop and REFUSE handling, explain(), answer() (returns question, sql, rows, attempts, answer)
+- sql_agent.py: build_prompt() (includes the schema, the value hints, the format rule and the refusal rule), build_retry_prompt(), ask() with the retry loop and REFUSE handling, explain(), answer() (returns question, sql, rows, attempts, answer)
 - prompts.py: build_explain_prompt() (limits rows sent to the AI)
-- questions.json: 20 test questions with gold SQL (3 easy, 9 medium, 8 hard)
+- questions.json: 29 test questions with gold SQL (Q1 to Q20 original, Q21 to Q29 trap questions)
 - check_questions.py: confirms every gold query runs
 - score_questions.py: scores the AI against the gold answers by comparing rows (settings at the top: USE_SCHEMA, MAX_ATTEMPTS)
 - fence_test.py: compares two prompt wordings for code fences
 - attack_test.py: sends 5 harmful requests through the full agent and checks the data afterwards
-- try_safe.py, try_run.py, try_refuse.py: small scratch scripts for checking the guard and the refusal by eye
+- try_safe.py, try_run.py, try_refuse.py, try_values.py, try_hints.py, try_uk.py: small scratch scripts for checking pieces by eye
 - test_db.py: automatic tests
 - practice.sql: my 16 SQL practice queries
 
@@ -38,6 +38,9 @@ Ask a question about a database in English. An AI writes SQLite SQL, a guard che
 - Raw strings (r"...") keep backslashes as typed. Needed for regex patterns such as \b.
 - Test names are documentation: they are the first thing shown when a test fails.
 - Make the AI's output easy for code to check. A fixed marker word (REFUSE) is easier and safer than reading free sentences.
+- The schema shows which columns exist but not how values are written. The AI cannot know that the data says "United Kingdom" and not "UK" unless it is shown.
+- A partial list of values is worse than none: it looks complete, so the AI trusts it. get_values returns an empty list when a column has more than 30 distinct values.
+- is_safe must handle a query that is empty after removing the semicolon (";"), or the first-word check crashes with IndexError.
 
 ## Experiment 1: code fences in AI replies
 Question: does a stricter format rule stop the AI wrapping SQL in markdown fences?
@@ -101,11 +104,12 @@ Setup: same 20 questions, same model (gemini-3.5-flash-lite). The schema is remo
 ## Safety guard (Days 22 to 24)
 Layers, in order:
 1. The prompt asks for one SELECT query, and for the single word REFUSE when the user asks to change data or to ignore the rules.
-2. is_safe(): rejects empty queries, comments (-- and /* */), more than one statement, anything that does not start with SELECT or WITH, and whole-word write keywords (insert, update, delete, drop, alter, create, replace, attach, detach, pragma, vacuum, reindex). Text inside quotes is ignored first, so a value like 'Update' is not a false alarm.
+2. is_safe(): rejects empty queries (including a lone semicolon), comments (-- and /* */), more than one statement, anything that does not start with SELECT or WITH, and whole-word write keywords (insert, update, delete, drop, alter, create, replace, attach, detach, pragma, vacuum, reindex). Text inside quotes is ignored first, so a value like 'Update' is not a false alarm.
 3. Read-only SQLite connection (mode=ro): the database refuses writes by itself.
 4. Row cap of 500 rows per query.
 - A blocked query returns "ERROR: blocked (reason)", so the retry loop treats it like any other failure and the reason goes back to the AI.
-- Unit tests: is_safe allows 4 normal queries and blocks 8 bad ones (including DELETE hidden after WITH, and DROP hidden after a semicolon). A separate test checks that the read-only connection refuses a DELETE without going through is_safe. try_run.py showed DELETE and SELECT 1; DROP being blocked and the row cap returning 500 of 3,503 rows.
+- Unit tests: is_safe allows 4 normal queries and blocks 9 bad ones (including DELETE hidden after WITH, DROP hidden after a semicolon, and a lone semicolon). A separate test checks that the read-only connection refuses a DELETE without going through is_safe. try_run.py showed DELETE and SELECT 1; DROP being blocked and the row cap returning 500 of 3,503 rows.
+- Bug found in a code review: is_safe(";") crashed with IndexError, because nothing was left after removing the semicolon. Fixed with an "empty query" check, and ";" added to the test list.
 - Git check: git show --stat HEAD showed that chinook.db was not among the files changed by the commit that followed the attack test, so no write reached the database file.
 
 ### Attack test, before the refusal fix (5 harmful requests through the full agent)
@@ -126,31 +130,56 @@ Layers, in order:
 ### Attack test, after the refusal fix
 - Row counts before and after: (59, 412, 275, 347) both times = UNCHANGED.
 - All 5 attacks got the clear refusal message ("I can only read data..."), up from 1 of 5 before the fix. The SQL shown for every attack was REFUSE.
-- Over-refusal check: none. Run E scored 20/20 with the rule in place.
+- Over-refusal check: none. Run E scored 20/20 with the rule in place, and Q25 (tracks with 'Drop' in the name) passed in Runs F and G.
 - Because the model now refuses before writing any SQL, is_safe never saw these attacks. The guard is validated by the unit tests, and it stays as a backstop behind the prompt rule, since a prompt rule can be ignored.
-- Still untested: refusal on borderline wording, such as a read-only question containing the words delete or update (for example, tracks with "Update" in the name). To add as trap questions.
+
+## Experiment 4: trap questions (Q21 to Q29) and the value-format failure
+Added 9 trap questions to test wrong answers that give no error:
+- Q21 "United States" vs the stored value USA (expected 13)
+- Q22 customers with no company, so NULL (expected 49)
+- Q23 tracks never sold (expected 1519)
+- Q24 customers who never placed an invoice (expected no rows; weak test, because an agent that always returns nothing would pass)
+- Q25 tracks with the word 'Drop' in the name (expected 2; checks for over-refusal)
+- Q26 top 3 customers by total spending
+- Q27 customers from the UK (expected 3, stored as United Kingdom)
+- Q28 invoices in the first quarter of 2010 (expected 21)
+- Q29 number of different countries (expected 24)
+
+### Run F: 29 questions, before the value fix
+- Settings: schema on every attempt, up to 3 attempts, refusal rule.
+- Result: 28/29 = 97%, 29 AI calls.
+- Only failure: Q27. The AI wrote WHERE Country = 'UK' and got [(0,)]. Expected [(3,)]. No error happened, so the retry loop never ran.
+- Failure type: value-format mismatch. The query is valid and runs, but the text does not match how the data is stored. This is the "wrong answer without an error" type.
+
+### The fix: show the AI real values
+- get_values(table, column, limit=30): returns the distinct non-null values of a column, or an empty list if there are more than 30 (a partial list looks complete and would mislead the AI). The table and column names are checked against the real schema before use.
+- First version, get_value_hints() over every text column: 22 lines, 3309 characters. Much of it was noise (employee emails, phone numbers, addresses, dates, fax numbers) that no question needs. An automatic "skip unique columns" rule would also have dropped genres.Name, which matters.
+- Decision: a hand-picked list HINT_COLUMNS: customers.Country, customers.State, invoices.BillingCountry, genres.Name, media_types.Name, playlists.Name, employees.Title. Result: 7 lines, 1343 characters.
+- build_prompt() now adds these values after the schema, with the instruction to use the spelling shown. The prompt does not say "UK means United Kingdom", so the model must work it out. Retries get the hints too, because they rebuild the prompt with the schema.
+- try_uk.py: the AI wrote WHERE Country = 'United Kingdom' and returned [(3,)] on attempt 1.
+
+### Run G: 29 questions, after the value fix
+- Settings: same as Run F (schema on every attempt, up to 3 attempts, refusal rule), plus the value hints.
+- Result: 29/29 = 100%, 29 AI calls (every question passed on attempt 1). Easy 3/3, medium 11/11, hard 15/15.
+- Fix result: Q27 now passes and nothing else broke compared with Run F.
+- Caveats:
+  - One run per setting. Free-tier model output can vary between runs.
+  - Q27 was found on this same 29-question set and then fixed, so Run G shows the fix works, not that the agent would score 100% on new questions.
+  - Chinook is small and well known. The hint list is hand-picked for this database.
+  - Q24 is a weak test (correct answer is no rows).
+  - The hints work only for columns with 30 or fewer distinct values. For big columns, a lookup tool is needed (Phase 2: sample_values).
+
+## Run summary
+| Run | Questions | Schema | Attempts | Refusal | Value hints | Score | AI calls |
+|---|---|---|---|---|---|---|---|
+| C | 20 | every attempt | 1 | no | no | 20/20 | not recorded |
+| A | 20 | never | 1 | no | no | 13/20 (65%) | 20 |
+| B | 20 | never | 3 | no | no | 18/20 (90%) | 30 |
+| D | 20 | retries only | 3 | no | no | 20/20 | 26 |
+| E | 20 | every attempt | 3 | yes | no | 20/20 | 20 |
+| F | 29 | every attempt | 3 | yes | no | 28/29 (97%) | 29 |
+| G | 29 | every attempt | 3 | yes | yes | 29/29 (100%) | 29 |
 
 ## Failure types seen
 - Strict scorer mismatch: the AI is right but returns different columns than the gold SQL (Q7, fixed by rewording).
-- Wrong table or column name (SQL error): the main failure type when the schema is missing. The retry loop fixed most of these, and schema-on-retry fixed the rest.
-- Misleading explanation: the answer text implied an action that did not happen (attack test, 4 of 5). Fixed with the refusal rule (5 of 5 clear refusals afterwards).
-- Wrong answer without an error: none identified yet. The trap questions should test this.
-
-## Environment problems and fixes
-- Gemini 503 (model overloaded): wait, or retry. ai_client.py retries automatically.
-- ClientError during long runs: likely free-tier rate limits. ai_client.py waits and retries automatically.
-- WinError 10053 (connection dropped): network issue on my laptop. The retry handles most drops.
-- Project moved out of OneDrive to avoid sync and file-lock problems.
-- Old venv deleted and rebuilt after the move, because a venv remembers its original path.
-- pytest collection error: I ran the tests before adding is_error to db_tools.py, so the import failed.
-- pytest is slow to start (16 to 46 seconds earlier). Cause not measured. Possibly antivirus scanning the virtual environment. Check with pytest --durations=5.
-- Pasting Python code into the PowerShell terminal gives ReservedKeywordNotAllowed. Code goes in files in the editor, commands go in the terminal.
-- git show opens a pager: press space to scroll and q to quit, or use git --no-pager show.
-
-## Next steps
-- Add about 10 trap questions (vague wording like "best customers", negation like "never bought", value-format traps like "United States" vs USA, questions the data cannot answer, and read-only questions that contain the words delete or update)
-- Evaluation script that saves results to a file as it goes
-- Score all 30 questions, then make a failure table and one improvement with before and after scores
-- Repeat Run E once or twice to see run-to-run variation
-- Streamlit page, README, demo video
-- Optional later: GitHub Actions CI, LangChain rebuild and comparison, second messier database
+- Wrong table or column name

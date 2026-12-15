@@ -1,5 +1,5 @@
 from ai_client import ask_ai
-from db_tools import get_schema, run_sql, clean_sql, is_error, MAX_ROWS
+from db_tools import get_schema, run_sql, clean_sql, is_error, MAX_ROWS, get_value_hints
 from prompts import build_explain_prompt, MAX_ROWS_FOR_EXPLANATION
 
 FORMAT_RULE = (
@@ -14,7 +14,13 @@ REFUSAL_RULE = (
 
 def build_prompt(question, use_schema=True):
     if use_schema:
-        context = f"Here is the database schema:\n{get_schema()}"
+        context = (
+            f"Here is the database schema:\n{get_schema()}\n\n"
+            "These columns contain exactly these values. When a question "
+            "mentions one of them in different words, use the spelling shown "
+            "here (for example a short name for a country):\n"
+            f"{get_value_hints()}"
+        )
     else:
         context = "The database is a SQLite database for an online music store."
     return f"""You are an expert SQLite analyst.

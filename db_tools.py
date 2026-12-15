@@ -101,3 +101,23 @@ def get_values(table, column, limit=30):
         return values
     finally:
         conn.close()
+
+
+HINT_COLUMNS = [
+    ("customers", "Country"),
+    ("customers", "State"),
+    ("invoices", "BillingCountry"),
+    ("genres", "Name"),
+    ("media_types", "Name"),
+    ("playlists", "Name"),
+    ("employees", "Title"),
+]
+
+
+def get_value_hints():
+    hints = []
+    for table, column in HINT_COLUMNS:
+        values = get_values(table, column)
+        if values:
+            hints.append(f"{table}.{column}: {', '.join(values)}")
+    return "\n".join(hints)
