@@ -1,5 +1,6 @@
 # SQL Agent
 
+**Live demo:** https://sql-agent-usria3vapsatvkeyyxf5ag.streamlit.app/
 Ask a database a question in plain English. An AI writes the SQL, a safety guard checks it, the code runs it read-only, retries if it fails, and a short answer comes back.
 
 ## How it works
